@@ -34,57 +34,6 @@ function getNodePositions(
   });
 }
 
-// ─── SVG House Icon ───────────────────────────────────────────────────────────
-const HouseSVG: React.FC<{ status: string; size?: number }> = ({ status, size = 64 }) => {
-  const borderColor =
-    status === 'surplus' ? COLOR.surplus : status === 'deficit' ? COLOR.deficit : COLOR.balanced;
-  const roofColor =
-    status === 'surplus' ? '#064e3b' : status === 'deficit' ? '#4c0519' : '#451a03';
-  const wallColor = status === 'surplus' ? '#ecfdf5' : status === 'deficit' ? '#fff1f2' : '#fffbeb';
-
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 64 64"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      style={{ filter: `drop-shadow(0 0 6px ${borderColor}aa)` }}
-    >
-      {/* House body */}
-      <rect x="8" y="32" width="48" height="28" rx="3" fill={wallColor} stroke={borderColor} strokeWidth="1.5" />
-      {/* Roof */}
-      <polygon points="4,34 32,10 60,34" fill={roofColor} stroke={borderColor} strokeWidth="1.5" strokeLinejoin="round" />
-      {/* Door */}
-      <rect x="26" y="46" width="12" height="14" rx="2" fill={borderColor} opacity="0.8" />
-      {/* Door knob */}
-      <circle cx="36" cy="53" r="1.2" fill="#fff" />
-      {/* Left window */}
-      <rect x="12" y="38" width="10" height="8" rx="1.5" fill="#bfdbfe" stroke={borderColor} strokeWidth="1" />
-      <line x1="17" y1="38" x2="17" y2="46" stroke={borderColor} strokeWidth="0.8" />
-      <line x1="12" y1="42" x2="22" y2="42" stroke={borderColor} strokeWidth="0.8" />
-      {/* Right window */}
-      <rect x="42" y="38" width="10" height="8" rx="1.5" fill="#bfdbfe" stroke={borderColor} strokeWidth="1" />
-      <line x1="47" y1="38" x2="47" y2="46" stroke={borderColor} strokeWidth="0.8" />
-      <line x1="42" y1="42" x2="52" y2="42" stroke={borderColor} strokeWidth="0.8" />
-      {/* Solar panels on roof */}
-      <g opacity="0.92">
-        <rect x="14" y="22" width="10" height="6" rx="1" fill="#1e40af" stroke="#60a5fa" strokeWidth="0.8" />
-        <line x1="19" y1="22" x2="19" y2="28" stroke="#60a5fa" strokeWidth="0.6" />
-        <line x1="14" y1="25" x2="24" y2="25" stroke="#60a5fa" strokeWidth="0.6" />
-        <rect x="27" y="18" width="10" height="6" rx="1" fill="#1e40af" stroke="#60a5fa" strokeWidth="0.8" />
-        <line x1="32" y1="18" x2="32" y2="24" stroke="#60a5fa" strokeWidth="0.6" />
-        <line x1="27" y1="21" x2="37" y2="21" stroke="#60a5fa" strokeWidth="0.6" />
-        <rect x="40" y="22" width="10" height="6" rx="1" fill="#1e40af" stroke="#60a5fa" strokeWidth="0.8" />
-        <line x1="45" y1="22" x2="45" y2="28" stroke="#60a5fa" strokeWidth="0.6" />
-        <line x1="40" y1="25" x2="50" y2="25" stroke="#60a5fa" strokeWidth="0.6" />
-      </g>
-      {/* Chimney */}
-      <rect x="46" y="12" width="5" height="10" rx="1" fill={roofColor} stroke={borderColor} strokeWidth="1" />
-    </svg>
-  );
-};
-
 // ─── Central Hub SVG ──────────────────────────────────────────────────────────
 const CentralHub: React.FC<{ size?: number }> = ({ size = 80 }) => (
   <div className="relative flex items-center justify-center" style={{ width: size, height: size }}>
@@ -245,10 +194,31 @@ const EnergyFlowLines: React.FC<{
         const perpX = (-dy / len) * 20;
         const perpY = (dx / len) * 20;
         const d = `M ${pos.x} ${pos.y} Q ${midX + perpX} ${midY + perpY} ${cx} ${cy}`;
+        const arrowPath = status === 'deficit'
+          ? `M ${cx} ${cy} Q ${midX + perpX} ${midY + perpY} ${pos.x} ${pos.y}`
+          : d;
+        const pathId = `energy-flow-path-${house.house.id}`;
         return (
           <g key={house.house.id}>
-            <path d={d} stroke={color} strokeWidth="3" fill="none" opacity="0.18" strokeLinecap="round" />
-            <path d={d} stroke={color} strokeWidth="2" fill="none" strokeLinecap="round" strokeDasharray="8 5" filter={`url(#${filterId})`} className={animClass} opacity="0.9" />
+            <path id={pathId} d={d} stroke={color} strokeWidth="4" fill="none" opacity="0.18" strokeLinecap="round" />
+            <path d={d} stroke={color} strokeWidth="3" fill="none" strokeLinecap="round" strokeDasharray="8 5" filter={`url(#${filterId})`} className={animClass} opacity="0.9" />
+            <path d={arrowPath} fill="none" stroke="none">
+              <animateMotion
+                dur={status === 'balanced' ? '3s' : '1.6s'}
+                repeatCount="indefinite"
+                rotate="auto"
+              >
+                <mpath href={`#${pathId}`} />
+              </animateMotion>
+            </path>
+            <polygon points="-8,-5 8,0 -8,5" fill={color} opacity="0.95" filter={`url(#${filterId})`}>
+              <animateMotion
+                dur={status === 'balanced' ? '3s' : '1.6s'}
+                repeatCount="indefinite"
+                rotate="auto"
+                path={arrowPath}
+              />
+            </polygon>
           </g>
         );
       })}
@@ -328,6 +298,9 @@ export const NeighbourhoodVisualizer: React.FC<NeighbourhoodVisualizerProps> = (
   const roRef = useRef<ResizeObserver | null>(null);
   const [dims, setDims] = useState({ width: 0, height: 0 });
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [topologyOffset, setTopologyOffset] = useState({ x: 0, y: 0 });
+  const dragRef = useRef({ active: false, moved: false, startX: 0, startY: 0, originX: 0, originY: 0 });
+  const suppressClickRef = useRef(false);
 
   const measure = useCallback((el: HTMLDivElement) => {
     setDims({ width: el.clientWidth, height: el.clientHeight });
@@ -356,6 +329,40 @@ export const NeighbourhoodVisualizer: React.FC<NeighbourhoodVisualizerProps> = (
   // Cleanup on unmount
   useEffect(() => () => { roRef.current?.disconnect(); }, []);
 
+  const handleTopologyPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    dragRef.current = {
+      active: true,
+      moved: false,
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: topologyOffset.x,
+      originY: topologyOffset.y,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const handleTopologyPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current.active) return;
+    const nextX = dragRef.current.originX + event.clientX - dragRef.current.startX;
+    const nextY = dragRef.current.originY + event.clientY - dragRef.current.startY;
+    if (Math.abs(nextX - dragRef.current.originX) > 4 || Math.abs(nextY - dragRef.current.originY) > 4) {
+      dragRef.current.moved = true;
+      suppressClickRef.current = true;
+      setHoveredId(null);
+    }
+    setTopologyOffset({ x: nextX, y: nextY });
+  };
+
+  const handleTopologyPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current.active) return;
+    dragRef.current.active = false;
+    event.currentTarget.releasePointerCapture(event.pointerId);
+    if (suppressClickRef.current) {
+      window.setTimeout(() => { suppressClickRef.current = false; }, 0);
+    }
+  };
+
 
   if (!neighbourhoodState) {
     return (
@@ -382,9 +389,9 @@ export const NeighbourhoodVisualizer: React.FC<NeighbourhoodVisualizerProps> = (
   const { width, height } = dims;
   const cx = width / 2;
   const cy = height / 2;
-  const radius = width < 500 ? 140 : width < 768 ? 190 : width < 1100 ? 235 : 275;
+  const radius = width < 500 ? 155 : width < 768 ? 215 : width < 1100 ? 270 : 320;
   const hubSize = width < 500 ? 64 : width < 768 ? 72 : 84;
-  const houseSize = width < 500 ? 48 : width < 768 ? 56 : 64;
+  const houseSize = width < 500 ? 92 : width < 768 ? 116 : 142;
   const positions = getNodePositions(houses.length, cx, cy, radius);
 
   return (
@@ -402,74 +409,101 @@ export const NeighbourhoodVisualizer: React.FC<NeighbourhoodVisualizerProps> = (
       {/* Topology Canvas */}
       <div
         ref={canvasRef}
-        className="relative w-full"
-        style={{ minHeight: 520, height: 'clamp(480px, 55vw, 640px)' }}
+        className="relative w-full isolate"
+        style={{
+          minHeight: 680,
+          height: 'clamp(660px, 74vw, 900px)',
+          backgroundImage: "linear-gradient(180deg, rgba(10, 31, 48, 0.08), rgba(10, 31, 48, 0.32)), url('/background_image.png')",
+          backgroundPosition: 'center',
+          backgroundSize: 'cover',
+        }}
       >
-        {/* Radial grid background */}
-        {width > 0 && (
-          <svg
-            className="absolute inset-0 pointer-events-none"
-            width={width}
-            height={height}
-            style={{ zIndex: 0 }}
-          >
-            {[0.3, 0.55, 0.8, 1.0].map((r) => (
-              <circle
-                key={r}
-                cx={cx}
-                cy={cy}
-                r={radius * r}
-                fill="none"
-                stroke="rgba(255,255,255,0.04)"
-                strokeWidth="1"
-                strokeDasharray="4 6"
-              />
-            ))}
-            {positions.map((pos, i) => (
-              <line
-                key={i}
-                x1={cx}
-                y1={cy}
-                x2={pos.x}
-                y2={pos.y}
-                stroke="rgba(255,255,255,0.03)"
-                strokeWidth="1"
-              />
-            ))}
-          </svg>
-        )}
+        <div className="absolute inset-0 bg-white/10 pointer-events-none" style={{ zIndex: 1 }} />
+        <div
+          className="absolute left-4 top-4 max-w-[220px] rounded-2xl border border-white/60 bg-white/75 px-3 py-2 shadow-lg backdrop-blur-md"
+          style={{ zIndex: 10 }}
+        >
+          <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-600">Live neighbourhood</div>
+          <div className="mt-0.5 text-xs font-semibold text-slate-800">Solar energy routing in progress</div>
+        </div>
 
-        {/* Energy Flow Lines */}
-        {width > 0 && (
-          <EnergyFlowLines
-            positions={positions}
-            houses={houses}
-            cx={cx}
-            cy={cy}
-            width={width}
-            height={height}
-          />
-        )}
-
-        {/* Central Hub */}
-        {width > 0 && (
-          <div
-            className="absolute flex flex-col items-center gap-1"
-            style={{ left: cx, top: cy, transform: 'translate(-50%, -50%)', zIndex: 20 }}
-          >
-            <CentralHub size={hubSize} />
-            <span
-              className="text-[10px] font-bold text-cyan-400 tracking-widest font-mono"
-              style={{ textShadow: '0 0 8px rgba(6,182,212,0.8)' }}
+        <div
+          className="absolute inset-0 touch-none cursor-grab"
+          style={{
+            transform: `translate(${topologyOffset.x}px, ${topologyOffset.y}px)`,
+            zIndex: 4,
+            cursor: dragRef.current.active ? 'grabbing' : 'grab',
+          }}
+          onPointerDown={handleTopologyPointerDown}
+          onPointerMove={handleTopologyPointerMove}
+          onPointerUp={handleTopologyPointerUp}
+          onPointerCancel={handleTopologyPointerUp}
+        >
+          {/* Radial grid background */}
+          {width > 0 && (
+            <svg
+              className="absolute inset-0 pointer-events-none"
+              width={width}
+              height={height}
+              style={{ zIndex: 0 }}
             >
-              MICROGRID HUB
-            </span>
-          </div>
-        )}
+              {[0.3, 0.55, 0.8, 1.0].map((r) => (
+                <circle
+                  key={r}
+                  cx={cx}
+                  cy={cy}
+                  r={radius * r}
+                  fill="none"
+                  stroke="rgba(255,255,255,0.04)"
+                  strokeWidth="1"
+                  strokeDasharray="4 6"
+                />
+              ))}
+              {positions.map((pos, i) => (
+                <line
+                  key={i}
+                  x1={cx}
+                  y1={cy}
+                  x2={pos.x}
+                  y2={pos.y}
+                  stroke="rgba(255,255,255,0.03)"
+                  strokeWidth="1"
+                />
+              ))}
+            </svg>
+          )}
 
-        {/* House Nodes */}
-        {width > 0 &&
-          positions.map((pos, i) => {
+          {/* Energy Flow Lines */}
+          {width > 0 && (
+            <EnergyFlowLines
+              positions={positions}
+              houses={houses}
+              cx={cx}
+              cy={cy}
+              width={width}
+              height={height}
+            />
+          )}
+
+          {/* Central Hub */}
+          {width > 0 && (
+            <div
+              className="absolute flex flex-col items-center gap-1"
+              style={{ left: cx, top: cy, transform: 'translate(-50%, -50%)', zIndex: 20 }}
+            >
+              <CentralHub size={hubSize} />
+              <span
+                className="text-[10px] font-bold text-cyan-400 tracking-widest font-mono"
+                style={{ textShadow: '0 0 8px rgba(6,182,212,0.8)' }}
+              >
+                MICROGRID HUB
+              </span>
+            </div>
+          )}
+
+          {/* House Nodes */}
+          {width > 0 &&
+            positions.map((pos, i) => {
             const houseState = houses[i];
             if (!houseState) return null;
             const { house, status } = houseState;
@@ -490,7 +524,10 @@ export const NeighbourhoodVisualizer: React.FC<NeighbourhoodVisualizerProps> = (
                   transform: 'translate(-50%, -50%)',
                   zIndex: isHovered ? 40 : 15,
                 }}
-                onClick={() => onSelectHouse && onSelectHouse(houseState)}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  if (!suppressClickRef.current && onSelectHouse) onSelectHouse(houseState);
+                }}
                 onMouseEnter={() => setHoveredId(house.id)}
                 onMouseLeave={() => setHoveredId(null)}
               >
@@ -502,15 +539,23 @@ export const NeighbourhoodVisualizer: React.FC<NeighbourhoodVisualizerProps> = (
                 <div
                   className="relative transition-transform duration-200 group-hover:scale-110"
                   style={{
-                    borderRadius: 16,
-                    border: `2px solid ${borderColor}`,
-                    boxShadow: isHovered ? glowShadow : `0 0 6px 2px ${borderColor}33`,
-                    background: 'rgba(15,23,42,0.85)',
-                    padding: 6,
-                    backdropFilter: 'blur(4px)',
+                    filter: isHovered
+                      ? `drop-shadow(${glowShadow})`
+                      : `drop-shadow(0 0 6px ${borderColor}88)`,
                   }}
                 >
-                  <HouseSVG status={status} size={houseSize} />
+                  <img
+                    src={i % 2 === 0 ? '/house_image_type1.png' : '/house_image_type2.png'}
+                    alt={`${house.house_name} home`}
+                    width={houseSize}
+                    height={houseSize}
+                    className="block object-contain"
+                    style={{
+                      width: houseSize,
+                      height: houseSize,
+                      objectPosition: 'center',
+                    }}
+                  />
                   <span
                     className="absolute -top-1 -right-1 w-3 h-3 rounded-full border-2 border-slate-900"
                     style={{ background: borderColor, boxShadow: `0 0 6px ${borderColor}` }}
@@ -535,7 +580,8 @@ export const NeighbourhoodVisualizer: React.FC<NeighbourhoodVisualizerProps> = (
                 </div>
               </div>
             );
-          })}
+            })}
+        </div>
       </div>
 
       {/* Legend Bar */}
