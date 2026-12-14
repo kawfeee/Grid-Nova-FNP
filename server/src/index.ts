@@ -12,9 +12,21 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const allowedOrigins = process.env.CLIENT_ORIGINS
+  ?.split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
 // Middleware
-app.use(cors());
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin || !allowedOrigins?.length || allowedOrigins.includes(origin)) {
+      callback(null, true);
+      return;
+    }
+    callback(null, false);
+  },
+}));
 app.use(express.json());
 
 // Request logger for auditability (Rule 45)
@@ -63,8 +75,9 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`
   =============================================================
    ⚡ GRIDNOVA — AI-Driven Blockchain P2P Renewable Energy
    🚀 Server running on: http://localhost:${PORT}
@@ -73,4 +86,7 @@ app.listen(PORT, () => {
    🤖 AI Advisory:       Gemini API / Resilient Heuristics
   =============================================================
   `);
-});
+  });
+}
+
+export default app;

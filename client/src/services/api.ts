@@ -18,7 +18,7 @@ import {
   UserProfile,
 } from '../types';
 
-const API_BASE = '/api';
+const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '');
 
 export class ApiClient {
   private currentUserId: string = '00000000-0000-0000-0000-000000000002'; // Default to Citizen A
